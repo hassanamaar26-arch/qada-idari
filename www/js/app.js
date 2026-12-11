@@ -98,6 +98,15 @@ function sheet(html, cls = '') {
   sc.onclick = closeSheet;
   return sh;
 }
+function zoomImg(im) {
+  const z = document.createElement('div'); z.className = 'zoom';
+  z.innerHTML = `<button class="zx press" aria-label="إغلاق">✕</button><div class="zs"><img src="${im.src}" alt=""></div><div class="zh">اضغط على الصورة للتكبير، ثم حرّكها بإصبعك</div>`;
+  document.body.appendChild(z); requestAnimationFrame(() => z.classList.add('on'));
+  const zi = $('img', z), zs = $('.zs', z); let big = false;
+  zi.onclick = e => { big = !big; z.classList.toggle('big', big); if (big) { const r = zi.getBoundingClientRect(); zs.scrollLeft = (e.clientX - r.left) - innerWidth / 2; zs.scrollTop = (e.clientY - r.top) - innerHeight / 2; } };
+  $('.zx', z).onclick = closeZoom;
+}
+function closeZoom() { const z = $('.zoom'); if (!z) return false; z.remove(); return true; }
 function closeSheet() {
   const sh = $('.sheet'), sc = $('.scrim'); if (!sh) return false;
   sh.classList.remove('on'); sc.classList.remove('on');
@@ -137,7 +146,7 @@ function openSettings() {
 let RUN = null; // active quiz
 window.addEventListener('hashchange', route);
 function route() {
-  closeSheet();
+  closeZoom(); closeSheet();
   const [r, a] = (location.hash.slice(1) || 'home').split('-');
   if (r !== 'run' && RUN && RUN.timer) { clearInterval(RUN.timer); }
   window.scrollTo(0, 0);
@@ -151,6 +160,7 @@ function route() {
   return viewHome();
 }
 window.appBack = function () {
+  if (closeZoom()) return true;
   if (closeSheet()) return true;
   const r = (location.hash.slice(1) || 'home').split('-')[0];
   if (r === 'home') return false;
@@ -190,7 +200,7 @@ function viewHome() {
     <a class="tile press" href="#cards"><div class="ic c-blu">${I('cards')}</div><b>بطاقات الفخاخ</b><span>${AR(CARDS.length)} بطاقة للفخاخ وطرق الحفظ</span></a>
   </div>
   <div class="sec-h"><h2>تقدّمك في الفصول</h2><a href="#lessons">كل الدروس</a></div>
-  <div class="card babbar">${BABS.map(b => `<div class="bb"><span class="nm">${esc(b.name === 'مقدمة عامة' ? 'المقدمة' : b.name.replace('الفصل ', 'فصل '))}</span><div class="bar"><i style="width:${babPct(b)}%"></i></div><span class="pc">${AR(babPct(b))}%</span></div>`).join('')}
+  <div class="card babbar">${BABS.map(b => `<div class="bb"><span class="nm">${esc(b.name === 'مقدمة عامة' ? 'المقدمة' : (b.name.startsWith('ملخص') ? 'الملخصات' : b.name.replace('الفصل ', 'فصل ')))}</span><div class="bar"><i style="width:${babPct(b)}%"></i></div><span class="pc">${AR(babPct(b))}%</span></div>`).join('')}
   </div>
   <div class="sec-h"><h2>نشاط الأسبوع</h2></div>
   <div class="card"><div class="stat3"><div><b>${AR(answered())}</b><span>سؤالاً جرّبته</span></div><div><b>${AR(S.log.length)}</b><span>اختباراً أنهيته</span></div><div><b>${AR(Object.values(S.cards).filter(c => c.box >= 2).length)}</b><span>بطاقة حفظتها</span></div></div>
@@ -225,7 +235,7 @@ function viewLessons() {
       const qn = qOf(l.n).length;
       return f + `<a class="ln press ${S.read[l.n] ? 'read' : ''} ${l.n === cur ? 'cur' : ''}" href="#lesson-${l.n}"><div class="dot">${S.read[l.n] ? I('check') : AR(l.n)}</div><div class="lt"><div>${esc(shortName(l))}</div><small>${AR(l.mins)} دقيقة قراءة · ${AR(qn)} سؤالاً</small></div>${best != null ? `<span class="chip ${best >= 80 ? 'c-ok' : best >= 50 ? 'c-amb' : 'c-bad'}">${AR(best)}%</span>` : ''}</a>`;
     }).join('');
-    const lbl = b.name === 'مقدمة عامة' ? 'مدخل' : 'الفصل<br>' + (ORD[b.name] || '');
+    const lbl = b.name === 'مقدمة عامة' ? 'مدخل' : b.name.startsWith('ملخص') ? 'ملخص<br>بالصور' : 'الفصل<br>' + (ORD[b.name] || '');
     return `<div class="bab ${b.key === openBab ? 'open' : ''}"><button class="bab-h"><div class="bab-n">${lbl}</div><div class="bab-t"><b>${esc(b.title)}</b><small>الدروس ${AR(b.ls[0].n)}–${AR(b.ls[b.ls.length - 1].n)} · ${AR(babPct(b))}% مكتمل</small></div>${I('chev', 'chev')}</button><div class="bar"><i style="width:${babPct(b)}%"></i></div><div class="bab-l">${items}</div></div>`;
   }).join('')}</div></div>`;
   $$('.bab-h').forEach(h => h.onclick = () => h.parentElement.classList.toggle('open'));
@@ -261,10 +271,10 @@ function viewLesson(n) {
     <button class="ibtn press" id="fs">${I('text')}</button><button class="ibtn press" id="ol">${I('list')}</button><div class="rprog" id="rp"></div></div>
   <div class="lhead"><div class="crumb">${esc(b.name === 'مقدمة عامة' ? 'مقدمة عامة' : b.name)}${l.fasl ? ' · ' + esc(l.fasl.split(' — ')[0]) : ''}</div>
     <div class="num">${esc(l.num)}</div><h1>${esc(shortName(l))}</h1><div class="meta">${esc(l.meta)}</div>
-    <div class="pills"><span>${AR(l.mins)} دقيقة قراءة</span><span>${AR(l.secs.length)} محاور</span><span>${AR(qn)} سؤالاً</span>${S.read[n] ? '<span>✓ مقروء</span>' : ''}</div></div>
+    <div class="pills"><span>${AR(l.mins)} دقيقة قراءة</span><span>${AR(l.secs.length)} محاور</span>${qn ? `<span>${AR(qn)} سؤالاً</span>` : ''}${S.read[n] ? '<span>✓ مقروء</span>' : ''}</div></div>
   <article class="prose" id="pr">${l.html}</article>
   <div class="rend">
-    <button class="btn gold press" id="done">${S.read[n] ? I('check') + ' مقروء · اختبر نفسك (' + AR(qn) + ')' : I('check') + ' أنهيت الدرس، اختبرني'}</button>
+    <button class="btn gold press" id="done">${!qn ? I('check') + (S.read[n] ? ' مقروء' : ' أنهيت الملخص') : S.read[n] ? I('check') + ' مقروء · اختبر نفسك (' + AR(qn) + ')' : I('check') + ' أنهيت الدرس، اختبرني'}</button>
     <div class="pn">${prev ? `<a href="#lesson-${prev.n}" class="press">السابق<b>${esc(shortName(prev))}</b></a>` : '<span></span>'}${next ? `<a href="#lesson-${next.n}" class="nx press">التالي<b>${esc(shortName(next))}</b></a>` : ''}</div>
     <div class="credit">إعداد: <b>محمد الزمو</b></div>
   </div></div>`;
@@ -278,6 +288,7 @@ function viewLesson(n) {
     S.settings.fs = opts[i]; save(); applyTheme(); toast('حجم الخط: ' + ['صغير', 'متوسط', 'كبير', 'أكبر'][i]);
   };
   $('#done').onclick = () => { S.read[n] = 1; save(); qn ? startQuiz({ title: 'اختبار الدرس ' + AR(n), ids: shuffle(qOf(n)).map(q => q.id), lesson: n }) : toast('أحسنت!'); };
+  $$('img.sum').forEach(im => im.onclick = () => zoomImg(im));
   const rp = $('#rp');
   const onScroll = () => {
     const h = document.documentElement, max = h.scrollHeight - h.clientHeight;
